@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MyMoney Tracker</title>
+<meta name="claude:search" content="MyMoney Tracker is a money manager for salary, businesses and daily expenses in Sri Lankan rupees. Record transactions, see profit and loss, and export backups. Blue and white phone layout.">
+<style>
+:root{color-scheme:light;--bg:#f1f5fc;--card:#fff;--ink:#0d1f3c;--mute:#5b6b86;--blue:#12418f;--line:#d9e2f1;--g:#0f7a47;--r:#c22f2f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#09132a;--card:#122141;--ink:#eef3ff;--mute:#9db0d3;--blue:#2c62c4;--line:#27395f;--g:#4ed08f;--r:#ff7b7b}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#09132a;--card:#122141;--ink:#eef3ff;--mute:#9db0d3;--blue:#2c62c4;--line:#27395f;--g:#4ed08f;--r:#ff7b7b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,system-ui,sans-serif}
+main{max-width:560px;margin:auto;padding:14px 14px 100px}h1{font-size:22px}h2{font-size:18px;margin:20px 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.hero{background:var(--blue);color:#fff;border:0}.hero b{font-size:32px;display:block}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid .card{margin:0}.grid b{display:block;font-size:17px;overflow-wrap:anywhere}
+small{color:var(--mute)}.hero small{color:#dce7ff}.g{color:var(--g)}.r{color:var(--r)}
+.row{display:flex;justify-content:space-between;gap:10px;padding:5px 0}.row>b{white-space:nowrap}
+button,input,select,textarea,.file{font:inherit;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px 12px}
+input,select,textarea{width:100%;min-width:0;margin:4px 0 12px}button{font-weight:600;cursor:pointer}
+.p{background:var(--blue);color:#fff;border:0;width:100%;margin-bottom:10px}.seg{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}.seg button{flex:1}.on{background:var(--blue);color:#fff}
+.bar{height:10px;background:var(--line);border-radius:6px}.bar i{display:block;height:100%;border-radius:6px;background:var(--blue)}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px))}
+nav button{flex:1;border:0;padding:6px 0;font-size:13px}
+.over{position:fixed;inset:0;background:#0008;z-index:5;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--card);width:100%;max-width:560px;max-height:88%;overflow:auto;padding:18px 18px calc(18px + env(safe-area-inset-bottom,0px));border-radius:18px 18px 0 0}
+</style></head><body><div id="app"><p style="padding:24px">MyMoney Tracker has not started. If you opened this file from the Files app, that is expected: open your github.io web link in Safari instead.</p></div>
+<script>window.addEventListener('error',function(e){var a=document.getElementById('app');a.insertAdjacentText('afterbegin','Error: '+(e.message||'could not load '+(e.target.src||'a file'))+'. ')},true)</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.js"></script>
+<script>
+const h=htm.bind(React.createElement),{useState,useEffect}=React,KEY='mymoney-v1';
+const TYPES={salary:'Salary',extra:'Extra income',bizIn:'Business income',bizExp:'Business expense',daily:'Daily expense',other:'Other expense'};
+const CATS={salary:['Monthly salary'],extra:['Bonus','Freelance','Gift','Other'],bizIn:['Sales','Service','Commission','Other'],bizExp:['Stock','Supplies','Rent','Wages','Transport','Marketing','Other'],daily:['Food','Transport','Shopping','Mobile/Data','Entertainment','Personal','Other'],other:['Family','Medical','Emergency','Bills','Personal purchases','Other expenses']};
+const isIn=t=>['salary','extra','bizIn'].includes(t.type);
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const day=(n=0,b=new Date())=>new Date(b.getFullYear(),b.getMonth(),b.getDate()+n);
+const monday=(off=0)=>day(-((new Date().getDay()+6)%7)+off*7);
+function range(k){const n=new Date(),y=n.getFullYear(),m=n.getMonth();
+ if(k==='week')return[iso(monday()),iso(day(6,monday()))];
+ const s=k==='prev'?m-1:m;return[iso(new Date(y,s,1)),iso(new Date(y,s+1,0))]}
+const within=(l,[a,b])=>l.filter(t=>(!a||t.date>=a)&&(!b||t.date<=b));
+const money=n=>(n<0?'-':'')+'LKR '+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+function calc(l){const sum=f=>l.filter(f).reduce((s,t)=>s+Math.round(t.amt*100),0)/100,by=k=>sum(t=>t.type===k);
+ const o={salary:by('salary'),extra:by('extra'),bizIn:by('bizIn'),bizExp:by('bizExp'),daily:by('daily'),other:by('other'),
+ received:sum(t=>isIn(t)&&t.status==='Paid'),pending:sum(t=>isIn(t)&&t.status!=='Paid'),unpaid:sum(t=>!isIn(t)&&t.status!=='Paid'),paidOut:sum(t=>!isIn(t)&&t.status==='Paid')};
+ o.profit=(Math.round(o.bizIn*100)-Math.round(o.bizExp*100))/100;o.income=sum(isIn);o.spend=sum(t=>!isIn(t));o.balance=Math.round((o.received-o.paidOut)*100)/100;return o}
+const load=()=>{try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.tx))return d}catch(e){}return{tx:[],biz:[]}};
+const valid=d=>d&&Array.isArray(d.tx)&&Array.isArray(d.biz)&&d.biz.every(b=>b&&b.id&&typeof b.name==='string')&&d.tx.every(t=>t&&t.id&&TYPES[t.type]&&/^\d{4}-\d\d-\d\d$/.test(t.date)&&Number.isFinite(t.amt));
+async function save(filename,data){try{const c=window.claude&&await window.claude.use('downloads');if(c){await c.save({filename,data});return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=filename;a.click()}catch(e){}}
+const cell=v=>{let s=String(v??'');if(typeof v==='string'&&/^[=+\-@]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};
+
+const Row=(a,v,c='')=>h`<div class="row" key=${a}><span>${a}</span><b class=${c}>${money(v)}</b></div>`;
+const Seg=({v,set,opts})=>h`<div class="seg">${opts.map(([k,n])=>h`<button key=${k} class=${v===k?'on':''} onClick=${()=>set(k)}>${n}</button>`)}</div>`;
+const Bars=({items})=>{const max=Math.max(1,...items.map(i=>i[1]));return items.map(([n,v,c])=>h`<div key=${n}>${Row(n,v)}<div class="bar"><i style=${{width:v/max*100+'%',background:c}}></i></div></div>`)};
+
+function Form({init,biz,tx,onSave,onClose}){
+ const[f,set]=useState(init),[err,setErr]=useState(''),[dup,setDup]=useState(false);
+ const up=k=>e=>{const v=e.target.value;setDup(false);set({...f,[k]:v,...(k==='type'?{cat:CATS[v][0],biz:v.startsWith('biz')?(f.biz||biz[0]?.id):''}:{})})};
+ const submit=e=>{e.preventDefault();const amt=Math.round(parseFloat(f.amt)*100)/100;
+  if(!(amt>0))return setErr('Enter an amount above 0.');if(!f.date)return setErr('Choose a date.');if(f.type.startsWith('biz')&&!f.biz)return setErr('Add a business first (Business tab).');
+  const t={...f,amt,desc:f.desc.trim()||f.cat,id:f.id||Date.now().toString(36)+Math.random().toString(36).slice(2)};
+  if(!dup&&tx.some(x=>x.id!==t.id&&['type','date','amt','cat','biz'].every(k=>x[k]===t[k])&&x.desc.toLowerCase()===t.desc.toLowerCase())){setDup(true);return setErr('This looks like a duplicate. Tap "Save anyway" only if it is a second payment.')}
+  onSave(t)};
+ const sel=(k,o)=>h`<select value=${f[k]} onChange=${up(k)}>${o.map(([v,n])=>h`<option key=${v} value=${v}>${n}</option>`)}</select>`;
+ const inp=(k,p)=>h`<input value=${f[k]} onInput=${up(k)} onChange=${up(k)} ...${p}/>`;
+ return h`<div class="over"><form class="sheet" onSubmit=${submit} noValidate><h2>${f.id?'Edit':'Add'} record</h2>
+ <label>Type${sel('type',Object.entries(TYPES))}</label>
+ ${f.type.startsWith('biz')&&h`<label>Business${sel('biz',biz.map(b=>[b.id,b.name]))}</label>`}
+ <label>Amount (LKR)${inp('amt',{type:'number',inputMode:'decimal',step:'0.01'})}</label>
+ <label>Date${inp('date',{type:'date'})}</label>
+ <label>Category${sel('cat',CATS[f.type].map(c=>[c,c]))}</label>
+ <label>Description${inp('desc',{placeholder:'What was it for?'})}</label>
+ <label>Payment status${sel('status',[['Paid',isIn(f)?'Received':'Paid'],['Pending','Pending']])}</label>
+ <label>Notes<textarea value=${f.notes} onInput=${up('notes')}></textarea></label>
+ <p class="r" role="alert">${err}</p><button class="p">${dup?'Save anyway':'Save'}</button><button type="button" class="p" onClick=${onClose}>Cancel</button></form></div>`}
+
+function App(){
+ const[d,setD]=useState(load),[tab,setTab]=useState('home'),[form,setForm]=useState(null),[ask,setAsk]=useState(null),[msg,setMsg]=useState('');
+ const[sec,setSec]=useState('daily'),[week,setWeek]=useState(0),[name,setName]=useState(''),[pick,setPick]=useState('all'),[per,setPer]=useState('month'),[custom,setCustom]=useState(['','']);
+ const[q,setQ]=useState(''),[fc,setFc]=useState(''),[from,setFrom]=useState(''),[to,setTo]=useState('');
+ useEffect(()=>{try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){setMsg('Could not save on this device. Turn off Private Browsing and back up your data.')}},[d]);
+ const{tx,biz}=d,all=calc(tx),today=iso(new Date());
+ const add=(type,bid)=>setForm({type,date:today,amt:'',desc:'',cat:CATS[type][0],status:'Paid',notes:'',biz:type.startsWith('biz')?(bid||biz[0]?.id||''):''});
+ const onSave=t=>{setD(o=>({...o,tx:[...o.tx.filter(x=>x.id!==t.id),t]}));setForm(null)};
+ const Btn=(t,f,c='p')=>h`<button class=${c} onClick=${f}>${t}</button>`;
+ const list=l=>l.length?[...l].sort((a,b)=>b.date.localeCompare(a.date)).map(t=>h`<div class="card" key=${t.id}>
+  <div class="row"><b style=${{whiteSpace:'normal'}}>${t.desc}</b><b class=${isIn(t)?'g':'r'}>${isIn(t)?'+':'-'}${money(t.amt)}</b></div>
+  <small>${t.date}, ${t.cat}, ${TYPES[t.type]}${t.biz?', '+(biz.find(b=>b.id===t.biz)?.name||''):''}, ${t.status==='Pending'?'Pending':isIn(t)?'Received':'Paid'}</small>${t.notes&&h`<div><small>${t.notes}</small></div>`}
+  <div class="seg" style=${{margin:'8px 0 0'}}>${Btn('Edit',()=>setForm({...t,amt:String(t.amt)}),'')}${Btn('Delete',()=>setAsk({text:'Delete "'+t.desc+'" ('+money(t.amt)+')?',yes:()=>setD(o=>({...o,tx:o.tx.filter(x=>x.id!==t.id)}))}),'r')}</div></div>`):h`<div class="card">No records here yet. Use an Add button to create one.</div>`;
+ const summary=(title,r)=>{const c=calc(within(tx,range(r)));return h`<div class="card"><b>${title}</b>${Row('Income',c.income,'g')}${Row('Spending',c.spend,'r')}${Row('Income minus spending',c.income-c.spend,c.income<c.spend?'r':'g')}</div>`};
+ let page;
+ if(tab==='home')page=h`<h1>MyMoney Tracker</h1><div class="card hero"><small>Total remaining balance</small><b>${money(all.balance)}</b><small>Money received minus money paid</small></div>
+  <div class="grid">${[['Salary received',calc(tx.filter(t=>t.status==='Paid')).salary,'g'],['Business income',all.bizIn,'g'],['Business expenses',all.bizExp,'r'],['Business profit',all.profit,all.profit<0?'r':'g'],['Personal expenses',all.daily,'r'],['Other expenses',all.other,'r']].map(([n,v,c])=>h`<div class="card" key=${n}><small>${n}</small><b class=${c}>${money(v)}</b></div>`)}</div>
+  <h2>Quick add</h2><div class="grid">${[['daily','Expense'],['salary','Salary'],['bizIn','Business income'],['bizExp','Business cost']].map(([k,n])=>h`<button key=${k} class="p" onClick=${()=>add(k)}>+ ${n}</button>`)}</div>
+  ${summary('This week','week')}${summary('This month','month')}`;
+ if(tab==='money'){const s=iso(monday(week)),days=[0,1,2,3,4,5,6].map(i=>day(i,monday(week))),wk=within(tx,[s,iso(days[6])]).filter(t=>t.type==='daily'),sm=l=>calc(l).daily;
+  page=h`<h1>My money</h1><${Seg} v=${sec} set=${setSec} opts=${[['daily','Daily'],['salary','Salary'],['other','Other']]}/>
+  ${sec==='daily'&&h`${Btn('+ Add daily expense',()=>add('daily'))}<div class="card">${Row('Today',sm(tx.filter(t=>t.date===today)),'r')}${Row('This week',sm(within(tx,range('week'))),'r')}${Row('This month',sm(within(tx,range('month'))),'r')}</div>
+   <div class="card"><div class="seg">${Btn('‹ Earlier',()=>setWeek(week-1),'')}${Btn('Later ›',()=>setWeek(week+1),'')}</div><b>Week of ${s}: ${money(sm(wk))}</b>
+   <${Bars} items=${days.map(x=>[x.toDateString().slice(0,10),sm(wk.filter(t=>t.date===iso(x)))])}/><h2>By category</h2><${Bars} items=${CATS.daily.map(c=>[c,sm(wk.filter(t=>t.cat===c))])}/></div>${list(wk)}`}
+  ${sec==='salary'&&h`${Btn('+ Add salary',()=>add('salary'))}${Btn('+ Add extra income',()=>add('extra'))}<div class="card">${Row('Salary received',calc(tx.filter(t=>t.status==='Paid')).salary,'g')}${Row('Salary pending',calc(tx.filter(t=>t.status!=='Paid')).salary)}${Row('All extra income',all.extra,'g')}</div>${list(tx.filter(t=>t.type==='salary'||t.type==='extra'))}`}
+  ${sec==='other'&&h`${Btn('+ Add other expense',()=>add('other'))}<div class="card">${Row('All other expenses',all.other,'r')}<${Bars} items=${CATS.other.map(c=>[c,calc(tx.filter(t=>t.type==='other'&&t.cat===c)).other,'var(--r)'])}/></div>${list(tx.filter(t=>t.type==='other'))}`}`}
+ if(tab==='biz'){const shown=biz.some(b=>b.id===pick)?pick:'all',l=tx.filter(t=>t.type.startsWith('biz')&&(shown==='all'||t.biz===shown));
+  const rep=(n,x)=>{const c=calc(x),pay=k=>x.filter(t=>t.type==='bizIn'&&t.status===k).reduce((s,t)=>s+t.amt,0);return h`<div class="card" key=${n}><b>${n}</b>${Row('Income',c.bizIn,'g')}${Row('Expenses',c.bizExp,'r')}${Row('Payments received',pay('Paid'),'g')}${Row('Pending from customers',pay('Pending'))}${Row('Bills still to pay',c.unpaid)}${Row(c.profit<0?'Business loss':'Business profit',Math.abs(c.profit),c.profit<0?'r':'g')}</div>`};
+  page=h`<h1>Businesses</h1><form class="card" onSubmit=${e=>{e.preventDefault();const n=name.trim();if(!n)return;if(biz.some(b=>b.name.toLowerCase()===n.toLowerCase()))return setMsg('You already have a business with that name.');const id='b'+Date.now();setD({...d,biz:[...biz,{id,name:n}]});setName('');setPick(id)}}><label>New business name<input value=${name} onInput=${e=>setName(e.target.value)}/></label><button class="p">Add business</button></form>
+  <${Seg} v=${shown} set=${setPick} opts=${[['all','All combined'],...biz.map(b=>[b.id,b.name])]}/>
+  ${biz.length>0&&h`<div class="seg">${Btn('+ Income',()=>add('bizIn',shown==='all'?'':shown))}${Btn('+ Expense',()=>add('bizExp',shown==='all'?'':shown))}</div>`}
+  ${rep(shown==='all'?'Combined report':biz.find(b=>b.id===shown).name,l)}${shown==='all'?biz.map(b=>rep(b.name,tx.filter(t=>t.biz===b.id))):Btn('Delete this business',()=>setAsk({text:'Delete this business and all its records?',yes:()=>setD({biz:biz.filter(b=>b.id!==shown),tx:tx.filter(t=>t.biz!==shown)})}),'r')}${list(l)}`}
+ if(tab==='rep'){const r=per==='custom'?custom:range(per),c=calc(within(tx,r));
+  page=h`<h1>Profit and loss</h1><${Seg} v=${per} set=${setPer} opts=${[['week','This week'],['month','This month'],['prev','Last month'],['custom','Custom']]}/>
+  ${per==='custom'&&h`<div class="grid">${['From','To'].map((n,i)=>h`<label key=${n}>${n}<input type="date" value=${custom[i]} onChange=${e=>setCustom(custom.map((v,j)=>i===j?e.target.value:v))}/></label>`)}</div>`}
+  <div class="card"><b>Business</b>${Row('Business income',c.bizIn,'g')}${Row('Business expenses',c.bizExp,'r')}${Row(c.profit<0?'Net business loss':'Net business profit',c.profit,c.profit<0?'r':'g')}</div>
+  <div class="card"><b>Everything</b>${Row('Salary income',c.salary,'g')}${Row('Extra income',c.extra,'g')}${Row('Personal expenses',c.daily,'r')}${Row('Other expenses',c.other,'r')}${Row('Total income',c.income,'g')}${Row('Total spending',c.spend,'r')}${Row('Remaining balance (paid only)',c.balance,c.balance<0?'r':'g')}<small>Income and spending include pending items.</small></div>
+  <div class="card"><${Bars} items=${[['Income',c.income,'var(--g)'],['Spending',c.spend,'var(--r)']]}/></div>`}
+ if(tab==='hist'){const l=within(tx,[from,to]).filter(t=>(!fc||t.cat===fc)&&(t.desc+' '+t.notes+' '+t.cat+' '+t.amt+' '+(biz.find(b=>b.id===t.biz)?.name||'')).toLowerCase().includes(q.toLowerCase()));
+  const csv=()=>save('mymoney.csv','\ufeff'+[['Date','Type','Business','Category','Description','Amount (LKR)','Status','Notes'],...tx.map(t=>[t.date,TYPES[t.type],biz.find(b=>b.id===t.biz)?.name||'',t.cat,t.desc,t.amt,t.status,t.notes])].map(r=>r.map(cell).join(',')).join('\r\n'));
+  const restore=e=>{const file=e.target.files[0];e.target.value='';if(!file)return;const fr=new FileReader();fr.onload=()=>{try{const n=JSON.parse(fr.result);if(!valid(n))throw 0;setAsk({text:'Replace all current data with this backup ('+n.tx.length+' records)?',label:'Replace',yes:()=>setD({tx:n.tx,biz:n.biz})})}catch(x){setMsg('That file is not a MyMoney backup.')}};fr.readAsText(file)};
+  page=h`<h1>History</h1><input placeholder="Search" aria-label="Search" value=${q} onInput=${e=>setQ(e.target.value)}/>
+  <select aria-label="Category" value=${fc} onChange=${e=>setFc(e.target.value)}><option value="">All categories</option>${[...new Set(Object.values(CATS).flat())].map(c=>h`<option key=${c}>${c}</option>`)}</select>
+  <div class="grid"><label>From<input type="date" value=${from} onChange=${e=>setFrom(e.target.value)}/></label><label>To<input type="date" value=${to} onChange=${e=>setTo(e.target.value)}/></label></div>
+  ${Btn('Clear filters',()=>{setQ('');setFc('');setFrom('');setTo('')},'')}<h2>${l.length} records</h2>${list(l)}
+  <h2>Backup</h2>${Btn('Save backup (JSON)',()=>save('mymoney-backup-'+today+'.json',JSON.stringify(d)))}${Btn('Export all to CSV',csv)}<label>Restore from backup<input type="file" accept=".json,application/json" onChange=${restore}/></label>`}
+ return h`<main>${msg&&h`<div class="card r" role="alert">${msg} ${Btn('OK',()=>setMsg(''),'')}</div>`}${page}</main>
+ <nav>${[['home','🏠','Home'],['money','💵','Money'],['biz','💼','Business'],['rep','📊','Report'],['hist','🧾','History']].map(([k,i,n])=>h`<button key=${k} class=${tab===k?'on':''} onClick=${()=>{setTab(k);scrollTo(0,0)}}>${i}<br/>${n}</button>`)}</nav>
+ ${form&&h`<${Form} init=${form} biz=${biz} tx=${tx} onSave=${onSave} onClose=${()=>setForm(null)}/>`}
+ ${ask&&h`<div class="over" role="dialog"><div class="sheet"><p>${ask.text}</p><button class="p" style=${{background:'#c22f2f'}} onClick=${()=>{ask.yes();setAsk(null)}}>${ask.label||'Delete'}</button><button class="p" onClick=${()=>setAsk(null)}>Cancel</button></div></div>`}`}
+ReactDOM.createRoot(document.getElementById('app')).render(h`<${App}/>`);
+</script></body></html>
